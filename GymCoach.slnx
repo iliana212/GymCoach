@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="GymCoach.API/GymCoach.API.csproj" />
+  <Project Path="GymCoach.Application/GymCoach.Application.csproj" />
+  <Project Path="GymCoach.Domain/GymCoach.Domain.csproj" />
+  <Project Path="GymCoach.Infrastructure/GymCoach.Infrastructure.csproj" />
+  <Project Path="GymCoach.Tests/GymCoach.Tests.csproj" />
+</Solution>
