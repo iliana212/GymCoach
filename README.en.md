@@ -28,6 +28,7 @@ flowchart LR
     Application --> Domain
     Infrastructure -.-> GymFit["GymFit API"]
     Infrastructure -.-> PG[("PostgreSQL")]
+    Infrastructure -.-> RD[("Redis")]
     Infrastructure -.-> LLM["Groq / Ollama"]
 ```
 
@@ -44,11 +45,12 @@ flowchart LR
 - **Errors carry a code, not a text.** Exceptions carry a stable code; the API translates them into `ProblemDetails` in the request's language using `.resx` resource files.
 - **English contract, localized messages.** Parameter names and values are a single set; anything a person reads is translated. Prompts and tool descriptions, which the model reads, are written in English.
 - **Persistence fitted to the data.** Routines are stored as a document (`jsonb`); sessions and sets use relational tables, because per-exercise history is a relational query.
+- **Two-level cache.** GymFit responses are kept in memory (30 min) and in Redis (6 h) with `HybridCache`: it saves quota, is shared by the API and the MCP server, and survives restarts. If Redis does not respond, the application keeps working.
 - **AI as an infrastructure detail.** The application depends on the `IChatClient` abstraction (Microsoft.Extensions.AI), not on a specific provider.
 
 ## Tech stack
 
-.NET 10 · ASP.NET Core Minimal APIs · Entity Framework Core + Npgsql · PostgreSQL (`jsonb`) · Microsoft.Extensions.AI · Groq / Ollama · Scalar (OpenAPI) · xUnit · Docker and Docker Compose
+.NET 10 · ASP.NET Core Minimal APIs · Entity Framework Core + Npgsql · PostgreSQL (`jsonb`) · Redis + HybridCache · Microsoft.Extensions.AI · Groq / Ollama · Scalar (OpenAPI) · xUnit · Docker and Docker Compose
 
 ## Main endpoints
 
@@ -191,11 +193,13 @@ dotnet publish GymCoach.Mcp -c Release -o publish/mcp
 Requires the .NET 10 SDK. Start only the database and set the secrets:
 
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres redis
 
 dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5433;Database=gymcoach;Username=gymcoach;Password=YOUR_PASSWORD" --project GymCoach.API
 dotnet user-secrets set "Groq:ApiKey" "YOUR_KEY" --project GymCoach.API
 dotnet user-secrets set "GymFit:ApiKey" "YOUR_KEY" --project GymCoach.API
+# Optional: without this line the cache stays in memory only
+dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,abortConnect=false" --project GymCoach.API
 
 dotnet run --project GymCoach.API
 ```
@@ -223,14 +227,15 @@ GymCoach.Domain/          business rules
 GymCoach.Application/     use cases, agent tools and ports
 GymCoach.Infrastructure/  GymFit, PostgreSQL and AI providers
 GymCoach.API/             endpoints, localization and error handling
+GymCoach.Mcp/             MCP server
 GymCoach.Tests/           unit tests
-docker-compose.yml        API, PostgreSQL and optional Ollama
+docker-compose.yml        API, MCP, PostgreSQL, Redis and optional Ollama
 ```
 
 ## Roadmap
 
 - [x] Own MCP server to query routines and log sessions from AI clients
-- [ ] GymFit caching with Redis
+- [x] GymFit caching with Redis
 - [ ] Authentication and users with Keycloak
 - [ ] Web client
 

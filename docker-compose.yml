@@ -7,11 +7,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_started
     ports:
       - "8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=gymcoach;Username=gymcoach;Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}"
+      ConnectionStrings__Redis: "redis:6379,abortConnect=false,connectTimeout=2000"
       Ai__Provider: ${AI_PROVIDER:-Groq}
       Groq__ApiKey: ${GROQ_API_KEY:-}
       GymFit__ApiKey: ${GYMFIT_API_KEY:-}
@@ -28,12 +31,15 @@ services:
       postgres:
         condition: service_healthy
       api:
-        condition: service_started   # the API applies the migrations
+        condition: service_started # the API applies the migrations
+      redis:
+        condition: service_started
     ports:
-      - "127.0.0.1:8081:8080"        # no authentication: local machine only
+      - "127.0.0.1:8081:8080" # no authentication: local machine only
     environment:
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=gymcoach;Username=gymcoach;Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}"
       GymFit__ApiKey: ${GYMFIT_API_KEY:-}
+      ConnectionStrings__Redis: "redis:6379,abortConnect=false,connectTimeout=2000"
     restart: unless-stopped
 
   postgres:
@@ -54,6 +60,16 @@ services:
       retries: 10
     restart: unless-stopped
 
+  redis:
+    image: redis:8
+    container_name: gymcoach-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:6379:6379" # no password: local machine only
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
   ollama:
     image: ollama/ollama:latest
     container_name: gymcoach-ollama
@@ -67,5 +83,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  redis_data:
   ollama_data:
   postgres_data:

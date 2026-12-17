@@ -1,14 +1,24 @@
 ﻿using GymCoach.Application;
 using GymCoach.Application.Exercises;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Hybrid;
 using System.Net;
 using System.Net.Http.Json;
 
 namespace GymCoach.Infrastructure.GymFit
 {
-	internal sealed class GymFitExerciseCatalog(HttpClient http, IMemoryCache cache) : IExerciseCatalog
+	internal sealed class GymFitExerciseCatalog(HttpClient http, HybridCache cache) : IExerciseCatalog
 	{
-		private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(6);
+		// Change the version when the DTOs change: Redis entries survive restarts and deployments
+		private const string KeyPrefix = "gymfit:v1:";
+
+		private static readonly HybridCacheEntryOptions CacheOptions = new()
+		{
+			Expiration = TimeSpan.FromHours(6),             // Redis
+			LocalCacheExpiration = TimeSpan.FromMinutes(30) // memory of each process
+		};
+
+		// HybridCache also caches null, so "not found" travels as an exception to stay out of the cache
+		private sealed class NotFoundInCatalog : Exception;
 
 		public async Task<SearchResult> SearchAsync(ExerciseSearchCriteria c, CancellationToken ct)
 		{
@@ -43,10 +53,22 @@ namespace GymCoach.Infrastructure.GymFit
 
 		private async Task<T?> GetCachedAsync<T>(string url, CancellationToken ct) where T : class
 		{
-			if (cache.TryGetValue(url, out T? hit)) return hit;
+			try
+			{
+				// Concurrent requests for the same key share a single call to GymFit
+				return await cache.GetOrCreateAsync(KeyPrefix + url,
+					async token => await FetchAsync<T>(url, token), CacheOptions, cancellationToken: ct);
+			}
+			catch (NotFoundInCatalog)
+			{
+				return null;
+			}
+		}
 
+		private async Task<T> FetchAsync<T>(string url, CancellationToken ct) where T : class
+		{
 			using var response = await http.GetAsync(url, ct);
-			if (response.StatusCode == HttpStatusCode.NotFound) return null;
+			if (response.StatusCode == HttpStatusCode.NotFound) throw new NotFoundInCatalog();
 			if (response.StatusCode == HttpStatusCode.TooManyRequests)
 				throw new CatalogRateLimitedException(response.Headers.RetryAfter?.Delta);
 
@@ -57,10 +79,7 @@ namespace GymCoach.Infrastructure.GymFit
 			}
 			response.EnsureSuccessStatusCode();
 
-			var value = await response.Content.ReadFromJsonAsync<T>(ct);
-			cache.Set(url, value, CacheTtl);
-
-			return value;
+			return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new NotFoundInCatalog();
 		}
 
 		private static string BuildUrl(string path, Dictionary<string, string?> query)

@@ -20,7 +20,19 @@ namespace GymCoach.Infrastructure
 		public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
 		{
 			services.Configure<GymFitOptions>(config.GetSection("GymFit"));
-			services.AddMemoryCache();
+
+			// Without a Redis connection string the cache works in memory only
+			var redis = config.GetConnectionString("Redis");
+			if (!string.IsNullOrWhiteSpace(redis))
+			{
+				services.AddStackExchangeRedisCache(o =>
+				{
+					o.Configuration = redis;
+					o.InstanceName = "gymcoach:";
+				});
+			}
+			services.AddHybridCache();
+			
 			services.AddHttpClient<IExerciseCatalog, GymFitExerciseCatalog>((sp, http) =>
 			{
 				var o = sp.GetRequiredService<IOptions<GymFitOptions>>().Value;
@@ -35,7 +47,7 @@ namespace GymCoach.Infrastructure
 
 
 			services.Configure<OllamaOptions>(config.GetSection("Ollama"));
-			
+
 			services.AddSingleton<IChatClient>(sp =>
 			{
 				var provider = config["Ai:Provider"] ?? "Groq";
