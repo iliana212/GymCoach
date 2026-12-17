@@ -61,7 +61,7 @@ flowchart LR
 | `GET` | `/api/routines` · `/api/routines/{id}` | Lists or retrieves saved routines |
 | `POST` | `/api/sessions` | Logs a workout session |
 | `GET` | `/api/sessions` · `/api/sessions/{id}` | Lists or retrieves sessions |
-| `GET` | `/api/history/exercises/{slug}` | Set history for an exercise |
+| `GET` | `/api/exercises/history/{slug}` | Set history for an exercise |
 
 Interactive documentation is available at `/scalar`.
 
@@ -134,6 +134,58 @@ Set `AI_PROVIDER=Ollama` in `.env` and restart the API with `docker compose up -
 
 > On CPU, models with mandatory reasoning are far too slow for an agent. The generic `qwen3:4b` tag points to a variant of that kind, which is why the *Instruct* variant is used.
 
+## MCP server
+
+`GymCoach.Mcp` exposes your routines and history to AI clients through the [Model Context Protocol](https://modelcontextprotocol.io/), reusing the application's use cases and repositories.
+
+| Tool | What it does |
+|---|---|
+| `list_routines` · `get_routine` | Read the saved routines |
+| `log_session` | Log a workout session |
+| `get_exercise_history` | Set history for an exercise |
+| `get_last_exercise_performance` | What you did last time on an exercise |
+| `search_exercises` | Search real exercises in the catalog |
+
+It has no authentication: compose only publishes it on your machine.
+
+```bash
+docker compose up -d --build
+# http://localhost:8081/mcp
+```
+
+**VS Code** (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "gymcoach": { "type": "http", "url": "http://localhost:8081/mcp" }
+  }
+}
+```
+
+**MCP Inspector:** `npx @modelcontextprotocol/inspector`, *Streamable HTTP* transport and the same URL.
+
+**stdio** (for clients that launch the server as a process; requires PostgreSQL running and migrations applied):
+
+```bash
+dotnet publish GymCoach.Mcp -c Release -o publish/mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "gymcoach": {
+      "command": "dotnet",
+      "args": ["/path/to/GymCoach/publish/mcp/GymCoach.Mcp.dll", "--stdio"],
+      "env": {
+        "ConnectionStrings__Postgres": "Host=localhost;Port=5433;Database=gymcoach;Username=gymcoach;Password=YOUR_PASSWORD",
+        "GymFit__ApiKey": "YOUR_KEY"
+      }
+    }
+  }
+}
+```
+
 ## Running locally (API outside a container)
 
 Requires the .NET 10 SDK. Start only the database and set the secrets:
@@ -141,7 +193,7 @@ Requires the .NET 10 SDK. Start only the database and set the secrets:
 ```bash
 docker compose up -d postgres
 
-dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=gymcoach;Username=gymcoach;Password=YOUR_PASSWORD" --project GymCoach.API
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5433;Database=gymcoach;Username=gymcoach;Password=YOUR_PASSWORD" --project GymCoach.API
 dotnet user-secrets set "Groq:ApiKey" "YOUR_KEY" --project GymCoach.API
 dotnet user-secrets set "GymFit:ApiKey" "YOUR_KEY" --project GymCoach.API
 
@@ -177,7 +229,7 @@ docker-compose.yml        API, PostgreSQL and optional Ollama
 
 ## Roadmap
 
-- [ ] Own MCP server to query routines and log sessions from AI clients
+- [x] Own MCP server to query routines and log sessions from AI clients
 - [ ] GymFit caching with Redis
 - [ ] Authentication and users with Keycloak
 - [ ] Web client

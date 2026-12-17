@@ -3,5 +3,6 @@
   <Project Path="GymCoach.Application/GymCoach.Application.csproj" />
   <Project Path="GymCoach.Domain/GymCoach.Domain.csproj" />
   <Project Path="GymCoach.Infrastructure/GymCoach.Infrastructure.csproj" />
+  <Project Path="GymCoach.Mcp/GymCoach.Mcp.csproj" DisplayName="GymCoach.MCP" />
   <Project Path="GymCoach.Tests/GymCoach.Tests.csproj" />
 </Solution>

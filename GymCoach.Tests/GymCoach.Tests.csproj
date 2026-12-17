@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GymCoach.Application\GymCoach.Application.csproj" />
+    <ProjectReference Include="..\GymCoach.Mcp\GymCoach.MCP.csproj" />
     <ProjectReference Include="..\GymCoach.Infrastructure\GymCoach.Infrastructure.csproj" />
   </ItemGroup>
 

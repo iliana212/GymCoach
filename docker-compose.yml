@@ -11,12 +11,29 @@ services:
       - "8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Postgres: "Host=postgres;Port=5433;Database=gymcoach;Username=gymcoach;Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}"
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=gymcoach;Username=gymcoach;Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}"
       Ai__Provider: ${AI_PROVIDER:-Groq}
       Groq__ApiKey: ${GROQ_API_KEY:-}
       GymFit__ApiKey: ${GYMFIT_API_KEY:-}
       Ollama__Endpoint: http://ollama:11434
       Ollama__Model: qwen3:4b-instruct-2507-q4_K_M
+    restart: unless-stopped
+
+  mcp:
+    build:
+      context: .
+      dockerfile: GymCoach.Mcp/Dockerfile
+    container_name: gymcoach-mcp
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_started   # the API applies the migrations
+    ports:
+      - "127.0.0.1:8081:8080"        # no authentication: local machine only
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=gymcoach;Username=gymcoach;Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}"
+      GymFit__ApiKey: ${GYMFIT_API_KEY:-}
     restart: unless-stopped
 
   postgres:

@@ -4,3 +4,4 @@
 .git/
 .env
 GymCoach.Tests/
+**/publish/

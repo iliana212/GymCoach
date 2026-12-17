@@ -94,3 +94,6 @@ TestResults/
 *.key
 *.pfx
 *.pem
+
+# Local publish output (MCP over stdio)
+publish/

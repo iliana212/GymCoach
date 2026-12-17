@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Same secrets as the API: connection string and GymFit key are configured once -->
+    <UserSecretsId>2bdc3b34-d720-4af5-8ce4-a77d3207193c</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GymCoach.Application\GymCoach.Application.csproj" />
+    <ProjectReference Include="..\GymCoach.Infrastructure\GymCoach.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

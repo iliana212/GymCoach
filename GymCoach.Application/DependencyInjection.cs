@@ -15,6 +15,7 @@ namespace GymCoach.Application
 			services.AddScoped<GenerateRoutineUseCase>();
 			services.AddScoped<CreateRoutineUseCase>();
 			services.AddScoped<LogSessionUseCase>();
+			services.AddScoped<GetLastExercisePerformanceUseCase>();
 			services.AddSingleton(TimeProvider.System);
 
 			return services;
