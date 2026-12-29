@@ -30,6 +30,7 @@ flowchart LR
     Infrastructure -.-> PG[("PostgreSQL")]
     Infrastructure -.-> RD[("Redis")]
     Infrastructure -.-> LLM["Groq / Ollama"]
+    API -.-> KC["Keycloak"]
 ```
 
 | Capa | Responsabilidad |
@@ -46,11 +47,12 @@ flowchart LR
 - **Contrato en inglés, mensajes localizados.** Los nombres y valores de parámetros son únicos; lo que lee una persona se traduce. Los prompts y descripciones de herramientas, que lee el modelo, están en inglés.
 - **Persistencia a la medida.** Las rutinas se guardan como documento (`jsonb`); las sesiones y series usan tablas relacionales, porque el historial por ejercicio es una consulta relacional.
 - **Caché en dos niveles.** Las respuestas de GymFit se guardan en memoria (30 min) y en Redis (6 h) con `HybridCache`: ahorra cuota, se comparte entre la API y el servidor MCP y sobrevive a reinicios. Si Redis no responde, la aplicación sigue funcionando.
+- **Identidad delegada.** La API no guarda contraseñas ni emite tokens: valida el JWT de Keycloak y filtra los datos por el `sub`. Iniciar sesión con Google es configuración de Keycloak, no código.
 - **IA como detalle de infraestructura.** La aplicación depende de la abstracción `IChatClient` (Microsoft.Extensions.AI), no de un proveedor.
 
 ## Tecnologías
 
-.NET 10 · ASP.NET Core Minimal APIs · Entity Framework Core + Npgsql · PostgreSQL (`jsonb`) · Redis + HybridCache · Microsoft.Extensions.AI · Groq / Ollama · Scalar (OpenAPI) · xUnit · Docker y Docker Compose
+.NET 10 · ASP.NET Core Minimal APIs · Entity Framework Core + Npgsql · PostgreSQL (`jsonb`) · Redis + HybridCache · Keycloak (OpenID Connect / JWT) · Microsoft.Extensions.AI · Groq / Ollama · Scalar (OpenAPI) · xUnit · Docker y Docker Compose
 
 ## Endpoints principales
 
@@ -114,7 +116,7 @@ Edita `.env` con tus valores y arranca todo:
 docker compose up -d --build
 ```
 
-Abre **http://localhost:8080/scalar**. Se levantan la API y PostgreSQL, y las migraciones se aplican al iniciar.
+Abre **http://localhost:8080/scalar**. Se levantan la API, PostgreSQL, Redis y Keycloak, y las migraciones se aplican al iniciar.
 
 | Variable | Descripción |
 |---|---|
@@ -122,6 +124,7 @@ Abre **http://localhost:8080/scalar**. Se levantan la API y PostgreSQL, y las mi
 | `GROQ_API_KEY` | Clave de Groq |
 | `GYMFIT_API_KEY` | Clave de GymFit API |
 | `AI_PROVIDER` | `Groq` (predeterminado) u `Ollama` |
+| `KEYCLOAK_USER` · `KEYCLOAK_PASSWD` | Administrador de Keycloak (obligatorias) |
 
 > El compose usa `ASPNETCORE_ENVIRONMENT=Development` (migraciones automáticas y Scalar activos). Está pensado para uso local y de demostración.
 
@@ -136,9 +139,38 @@ Pon `AI_PROVIDER=Ollama` en `.env` y reinicia la API con `docker compose up -d a
 
 > En CPU, los modelos con razonamiento obligatorio son muy lentos para un agente. La etiqueta genérica `qwen3:4b` apunta a una variante de este tipo; por eso se usa la variante *Instruct*.
 
+## Autenticación (Keycloak)
+
+Los tokens los emite **Keycloak** (realm `gymcoach`, importado de `keycloak/realm-gymcoach.json`); la API solo los valida. Todos los endpoints exigen sesión y **cada persona ve únicamente sus rutinas y sesiones** (se guardan con el `sub` del token como `UserId`; la rutina de otra persona responde `404`).
+
+Usuarios de demostración, solo para desarrollo: `demo` y `demo2`, contraseña `Demo123!`. Administración de Keycloak: http://localhost:8180.
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8180/realms/gymcoach/protocol/openid-connect/token \
+  -d client_id=gymcoach-api -d grant_type=password -d username=demo -d 'password=Demo123!' | jq -r .access_token)
+
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/routines
+```
+
+En Scalar agrega la cabecera `Authorization: Bearer <token>`. Sin token la API responde `401`. El token del realm de desarrollo dura una hora.
+
+### Iniciar sesión con Google (opcional)
+
+Keycloak actúa como intermediario: la API no cambia, solo ve tokens de Keycloak.
+
+1. En [Google Cloud Console](https://console.cloud.google.com/) crea un *OAuth client ID* de tipo *Web application* con la URI de redirección `http://localhost:8180/realms/gymcoach/broker/google/endpoint` (mientras la pantalla de consentimiento esté en modo *Testing*, agrega tu cuenta como usuario de prueba).
+2. En la consola de Keycloak: realm `gymcoach` → *Identity providers* → *Google*, y pega el *Client ID* y el *Client secret*.
+3. La página de inicio de sesión mostrará el botón de Google. El `sub` del token sigue siendo el del usuario de Keycloak.
+
+> El secreto de Google **no** va al repositorio: la exportación del realm lo enmascara, así que esta configuración se hace a mano en cada entorno.
+
+### Datos creados antes de la autenticación
+
+Las filas anteriores quedan con `UserId` vacío y nadie las ve. Para reclamarlas: `UPDATE routines SET "UserId" = '<tu sub>' WHERE "UserId" = '00000000-0000-0000-0000-000000000000';` (igual en `workout_sessions`), o reinicia la base con `docker compose down -v`.
+
 ## Servidor MCP
 
-`GymCoach.Mcp` expone tus rutinas y tu historial a clientes de IA mediante [Model Context Protocol](https://modelcontextprotocol.io/), reutilizando los casos de uso y repositorios de la aplicación.
+`GymCoach.MCP` expone tus rutinas y tu historial a clientes de IA mediante [Model Context Protocol](https://modelcontextprotocol.io/), reutilizando los casos de uso y repositorios de la aplicación.
 
 | Herramienta | Qué hace |
 |---|---|
@@ -148,7 +180,7 @@ Pon `AI_PROVIDER=Ollama` en `.env` y reinicia la API con `docker compose up -d a
 | `get_last_exercise_performance` | Lo que hiciste la última vez en un ejercicio |
 | `search_exercises` | Busca ejercicios reales del catálogo |
 
-No tiene autenticación: el compose solo lo publica en tu máquina.
+Por HTTP exige el mismo token de Keycloak que la API (y cada persona ve solo sus datos). Publica `/.well-known/oauth-protected-resource` para los clientes MCP que sepan iniciar el flujo OAuth; los demás usan la cabecera `Authorization: Bearer`.
 
 ```bash
 docker compose up -d --build
@@ -160,17 +192,24 @@ docker compose up -d --build
 ```json
 {
   "servers": {
-    "gymcoach": { "type": "http", "url": "http://localhost:8081/mcp" }
-  }
+    "gymcoach": {
+      "type": "http",
+      "url": "http://localhost:8081/mcp",
+      "headers": { "Authorization": "Bearer ${input:gymcoach-token}" }
+    }
+  },
+  "inputs": [
+    { "type": "promptString", "id": "gymcoach-token", "description": "Token de acceso de GymCoach", "password": true }
+  ]
 }
 ```
 
-**MCP Inspector:** `npx @modelcontextprotocol/inspector`, transporte *Streamable HTTP* y la misma URL.
+**MCP Inspector:** `npx @modelcontextprotocol/inspector`, transporte *Streamable HTTP*, la misma URL y el token en la autenticación (*Bearer*).
 
 **stdio** (para clientes que lanzan el servidor como proceso; requiere PostgreSQL levantado y las migraciones aplicadas):
 
 ```bash
-dotnet publish GymCoach.Mcp -c Release -o publish/mcp
+dotnet publish GymCoach.MCP -c Release -o publish/mcp
 ```
 
 ```json
@@ -178,22 +217,25 @@ dotnet publish GymCoach.Mcp -c Release -o publish/mcp
   "mcpServers": {
     "gymcoach": {
       "command": "dotnet",
-      "args": ["/ruta/a/GymCoach/publish/mcp/GymCoach.Mcp.dll", "--stdio"],
+      "args": ["/ruta/a/GymCoach/publish/mcp/GymCoach.MCP.dll", "--stdio"],
       "env": {
         "ConnectionStrings__Postgres": "Host=localhost;Port=5433;Database=gymcoach;Username=gymcoach;Password=TU_PASSWORD",
-        "GymFit__ApiKey": "TU_KEY"
+        "GymFit__ApiKey": "TU_KEY",
+        "GymCoach__UserId": "ID_DE_TU_USUARIO_EN_KEYCLOAK"
       }
     }
   }
 }
 ```
 
+En stdio no hay token: el servidor trabaja con el usuario de `GymCoach__UserId` (consola de Keycloak → *Users* → *ID*).
+
 ## Ejecución local (sin contenedor para la API)
 
 Requiere el SDK de .NET 10. Levanta solo la base de datos y configura los secretos:
 
 ```bash
-docker compose up -d postgres redis
+docker compose up -d postgres redis keycloak
 
 dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5433;Database=gymcoach;Username=gymcoach;Password=TU_PASSWORD" --project GymCoach.API
 dotnet user-secrets set "Groq:ApiKey" "TU_KEY" --project GymCoach.API
@@ -227,16 +269,17 @@ GymCoach.Domain/          reglas de negocio
 GymCoach.Application/     casos de uso, herramientas del agente y puertos
 GymCoach.Infrastructure/  GymFit, PostgreSQL y proveedores de IA
 GymCoach.API/             endpoints, localización y manejo de errores
-GymCoach.Mcp/             servidor MCP
+GymCoach.MCP/             servidor MCP
+keycloak/                 realm que se importa al arrancar
 GymCoach.Tests/           pruebas unitarias
-docker-compose.yml        API, MCP, PostgreSQL, Redis y Ollama opcional
+docker-compose.yml        API, MCP, PostgreSQL, Redis, Keycloak y Ollama opcional
 ```
 
 ## Hoja de ruta
 
 - [x] Servidor MCP propio para consultar rutinas y registrar sesiones desde clientes de IA
 - [x] Caché de GymFit con Redis
-- [ ] Autenticación y usuarios con Keycloak
+- [x] Autenticación y usuarios con Keycloak
 - [ ] Cliente web
 
 ## Créditos

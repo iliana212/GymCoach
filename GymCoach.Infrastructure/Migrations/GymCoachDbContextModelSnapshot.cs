@@ -79,9 +79,12 @@ namespace GymCoach.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("CreatedAt");
+                    b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("routines", (string)null);
                 });
@@ -105,11 +108,14 @@ namespace GymCoach.Infrastructure.Migrations
                     b.Property<Guid?>("RoutineId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("PerformedAt");
-
                     b.HasIndex("RoutineId");
+
+                    b.HasIndex("UserId", "PerformedAt");
 
                     b.ToTable("workout_sessions", (string)null);
                 });

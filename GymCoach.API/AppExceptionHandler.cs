@@ -15,6 +15,7 @@ namespace GymCoach.API
 			{
 				InvalidExerciseFilterException or InvalidRoutineRequestException or InvalidSessionException
 					=> StatusCodes.Status400BadRequest,
+				UnauthenticatedException => StatusCodes.Status401Unauthorized,
 				RoutineNotFoundException or SessionNotFoundException => StatusCodes.Status404NotFound,
 				NotEnoughExercisesException or RoutineGenerationException => StatusCodes.Status422UnprocessableEntity,
 				CatalogRequestException => StatusCodes.Status502BadGateway,

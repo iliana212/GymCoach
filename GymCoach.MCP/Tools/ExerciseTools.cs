@@ -2,7 +2,7 @@ using GymCoach.Application.Exercises;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
 
-namespace GymCoach.Mcp.Tools
+namespace GymCoach.MCP.Tools
 {
 	[McpServerToolType]
 	public sealed class ExerciseTools(SearchExercisesUseCase search)

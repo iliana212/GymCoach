@@ -2,7 +2,7 @@ using GymCoach.Application.Routines;
 using GymCoach.Application.Sessions;
 using GymCoach.Domain.Routines;
 using GymCoach.Domain.Sessions;
-using GymCoach.Mcp.Tools;
+using GymCoach.MCP.Tools;
 using ModelContextProtocol;
 
 namespace GymCoach.Tests.Mcp

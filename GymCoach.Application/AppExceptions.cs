@@ -36,6 +36,8 @@
 
 	public sealed class SessionNotFoundException(Guid id) : AppException("session_not_found", id);
 
+	public sealed class UnauthenticatedException() : AppException("unauthenticated");
+
 	public sealed class InvalidSessionException(IReadOnlyList<string> errors) : AppException("invalid_session")
 	{
 		public IReadOnlyList<string> Errors { get; } = errors;

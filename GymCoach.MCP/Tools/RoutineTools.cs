@@ -4,7 +4,7 @@ using GymCoach.Domain.Routines;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
 
-namespace GymCoach.Mcp.Tools
+namespace GymCoach.MCP.Tools
 {
 	public sealed record RoutineSummary(Guid Id, string Name, DateTimeOffset CreatedAt, IReadOnlyList<string> Days);
 

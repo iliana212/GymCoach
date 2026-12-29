@@ -3,7 +3,7 @@ using GymCoach.Domain.Sessions;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
 
-namespace GymCoach.Mcp.Tools
+namespace GymCoach.MCP.Tools
 {
 	public sealed record SetInput(
 		[property: Description("Exact exercise slug, for example 'goblet-squat-dumbbell'")] string ExerciseSlug,

@@ -5,6 +5,7 @@ namespace GymCoach.Infrastructure.Persistence
 	public sealed class RoutineEntity
 	{
 		public Guid Id { get; set; }
+		public Guid UserId { get; set; }   // "sub" of the Keycloak user; there is no users table
 		public DateTimeOffset CreatedAt { get; set; }
 		public string Name { get; set; } = "";
 		public string Content { get; set; } = "{}";   // la rutina serializada, columna jsonb
@@ -13,6 +14,7 @@ namespace GymCoach.Infrastructure.Persistence
 	public sealed class SessionEntity
 	{
 		public Guid Id { get; set; }
+		public Guid UserId { get; set; }
 		public DateTimeOffset PerformedAt { get; set; }
 		public Guid? RoutineId { get; set; }
 		public int? DayNumber { get; set; }
@@ -46,7 +48,7 @@ namespace GymCoach.Infrastructure.Persistence
 				e.HasKey(x => x.Id);
 				e.Property(x => x.Name).HasMaxLength(200).IsRequired();
 				e.Property(x => x.Content).HasColumnType("jsonb").IsRequired();
-				e.HasIndex(x => x.CreatedAt);
+				e.HasIndex(x => new { x.UserId, x.CreatedAt });
 			});
 
 			b.Entity<SessionEntity>(e =>
@@ -54,7 +56,7 @@ namespace GymCoach.Infrastructure.Persistence
 				e.ToTable("workout_sessions");
 				e.HasKey(x => x.Id);
 				e.Property(x => x.Notes).HasMaxLength(500);
-				e.HasIndex(x => x.PerformedAt);
+				e.HasIndex(x => new { x.UserId, x.PerformedAt });
 				e.HasOne<RoutineEntity>().WithMany().HasForeignKey(x => x.RoutineId).OnDelete(DeleteBehavior.SetNull);
 				e.HasMany(x => x.Sets).WithOne().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
 			});

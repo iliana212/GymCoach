@@ -144,4 +144,7 @@
   <data name="session_not_found" xml:space="preserve">
     <value>Session '{0}' was not found.</value>
   </data>
+  <data name="unauthenticated" xml:space="preserve">
+    <value>You must sign in to use this resource.</value>
+  </data>
 </root>
