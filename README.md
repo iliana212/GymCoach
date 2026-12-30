@@ -2,7 +2,7 @@
 
 **Español** | [English](README.en.md)
 
-![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
+[![CI](https://github.com/iliana212/GymCoach/actions/workflows/ci.yml/badge.svg)](https://github.com/iliana212/GymCoach/actions/workflows/ci.yml) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
 
 API en **.NET 10** con **Clean Architecture** que combina un catálogo real de ejercicios ([GymFit API](https://www.gymfit-api.com/)) con un **agente de IA**: conversa como entrenador personal, genera rutinas semanales validadas y registra tu historial de entrenamiento.
 
@@ -48,6 +48,7 @@ flowchart LR
 - **Persistencia a la medida.** Las rutinas se guardan como documento (`jsonb`); las sesiones y series usan tablas relacionales, porque el historial por ejercicio es una consulta relacional.
 - **Caché en dos niveles.** Las respuestas de GymFit se guardan en memoria (30 min) y en Redis (6 h) con `HybridCache`: ahorra cuota, se comparte entre la API y el servidor MCP y sobrevive a reinicios. Si Redis no responde, la aplicación sigue funcionando.
 - **Identidad delegada.** La API no guarda contraseñas ni emite tokens: valida el JWT de Keycloak y filtra los datos por el `sub`. Iniciar sesión con Google es configuración de Keycloak, no código.
+- **Límite de peticiones por persona.** Cada usuario (el `sub` del token) tiene un contador propio: 120 peticiones por minuto en general y 10 por minuto en los endpoints que llaman al modelo (`/api/coach/chat`, `/api/routines/generate`), que protege la cuota de Groq y de GymFit. Al pasarse responde `429` con `Retry-After`; los valores se cambian en `RateLimiting`.
 - **IA como detalle de infraestructura.** La aplicación depende de la abstracción `IChatClient` (Microsoft.Extensions.AI), no de un proveedor.
 
 ## Tecnologías
@@ -66,6 +67,7 @@ flowchart LR
 | `POST` | `/api/sessions` | Registra una sesión de entrenamiento |
 | `GET` | `/api/sessions` · `/api/sessions/{id}` | Lista o consulta sesiones |
 | `GET` | `/api/exercises/history/{slug}` | Historial de series de un ejercicio |
+| `GET` | `/health` · `/health/ready` | Estado del proceso y de la conexión a PostgreSQL (sin sesión) |
 
 La documentación interactiva está en `/scalar`.
 
@@ -248,6 +250,8 @@ dotnet run --project GymCoach.API
 
 La URL aparece en la consola; agrega `/scalar` para ver la documentación.
 
+Las migraciones se aplican solas al iniciar en `Development`; en otros entornos activa `Database:MigrateOnStartup=true` (el compose ya lo hace).
+
 ## Idiomas
 
 - Los **errores** se devuelven en inglés o español según el encabezado `Accept-Language`. Para probar en Scalar también sirve `?culture=es&ui-culture=es`.
@@ -260,7 +264,9 @@ La URL aparece en la consola; agrega `/scalar` para ver la documentación.
 dotnet test
 ```
 
-Las pruebas no llaman a servicios externos: usan catálogos y modelos de lenguaje falsos, y cubren reglas de dominio, casos de uso, el cliente de GymFit (con un manejador HTTP simulado) y los alias de filtros.
+Las pruebas no llaman a servicios externos: usan catálogos y modelos de lenguaje falsos, y cubren reglas de dominio, casos de uso, el cliente de GymFit (con un manejador HTTP simulado), los alias de filtros, el aislamiento entre usuarios y la configuración (realm de Keycloak, compose y mayúsculas y minúsculas de las rutas, que Linux sí distingue).
+
+**Integración continua.** GitHub Actions compila y ejecuta las pruebas en cada push y pull request, y además levanta todo el stack con Docker Compose y ejecuta `scripts/smoke-test.sh`: salud de la API y del MCP, rechazo sin token, token de Keycloak aceptado entre contenedores y aislamiento de datos entre dos usuarios. Puedes correrlo en local con el stack arriba: `bash scripts/smoke-test.sh` (requiere `curl` y `jq`).
 
 ## Estructura del repositorio
 
@@ -272,6 +278,8 @@ GymCoach.API/             endpoints, localización y manejo de errores
 GymCoach.MCP/             servidor MCP
 keycloak/                 realm que se importa al arrancar
 GymCoach.Tests/           pruebas unitarias
+scripts/                  prueba de humo del stack (la usa el CI)
+.github/                  CI
 docker-compose.yml        API, MCP, PostgreSQL, Redis, Keycloak y Ollama opcional
 ```
 

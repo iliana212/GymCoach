@@ -70,6 +70,7 @@ else
 	});
 
 	builder.Services.AddAuthorization();
+	builder.Services.AddHealthChecks();
 	builder.Services.AddHttpContextAccessor();
 	builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 
@@ -79,6 +80,7 @@ else
 
 	app.UseAuthentication();
 	app.UseAuthorization();
+	app.MapHealthChecks("/health");
 	app.MapMcp("/mcp").RequireAuthorization();
 
 	await app.RunAsync();

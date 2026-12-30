@@ -5,6 +5,7 @@ using GymCoach.Infrastructure;
 using GymCoach.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Scalar.AspNetCore;
@@ -47,6 +48,11 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddOpenApi();
 
+builder.Services.AddHealthChecks()
+	.AddCheck<DatabaseHealthCheck>("postgres", tags: ["ready"]);
+
+builder.Services.AddApiRateLimiting(builder.Configuration);
+
 builder.Services.AddLocalization(o => o.ResourcesPath = "Resources");
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
@@ -65,6 +71,7 @@ app.UseExceptionHandler();
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
+app.UseRateLimiter();   // after authentication: the counter is per person
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
@@ -76,11 +83,16 @@ if (app.Environment.IsDevelopment())
 	}).AllowAnonymous();
 }
 
-if (app.Environment.IsDevelopment())
+// Migrations on startup: on by default in Development; elsewhere only if Database:MigrateOnStartup=true
+if (app.Configuration.GetValue("Database:MigrateOnStartup", app.Environment.IsDevelopment()))
 {
 	using var scope = app.Services.CreateScope();
 	scope.ServiceProvider.GetRequiredService<GymCoachDbContext>().Database.Migrate();
 }
+
+// /health: the process answers (liveness). /health/ready: it can also reach PostgreSQL (Redis is optional).
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();
 
 app.MapExercisesEndpoints();
 app.MapRoutinesEndpoints();

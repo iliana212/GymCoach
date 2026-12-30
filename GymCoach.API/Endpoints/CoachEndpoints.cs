@@ -20,14 +20,14 @@ namespace GymCoach.API.Endpoints
 					.Select(c => new { c.Name, c.Arguments });
 
 				return Results.Ok(new { reply = response.Text, toolCalls });
-			});
+			}).RequireRateLimiting(ApiRateLimiting.Ai);
 
 
 			app.MapGet("/api/coach/ping", async (IChatClient chat, CancellationToken ct) =>
 			{
 				var r = await chat.GetResponseAsync("Di hola en una frase", cancellationToken: ct);
 				return Results.Ok(r.Text);
-			});
+			}).RequireRateLimiting(ApiRateLimiting.Ai);
 		}
 
 		private static string CurrentLanguage()

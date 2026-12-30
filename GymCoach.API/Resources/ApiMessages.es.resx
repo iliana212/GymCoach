@@ -147,4 +147,7 @@
   <data name="unauthenticated" xml:space="preserve">
     <value>Debes iniciar sesión para usar este recurso.</value>
   </data>
+  <data name="rate_limited" xml:space="preserve">
+    <value>Demasiadas solicitudes. Intenta de nuevo en un momento.</value>
+  </data>
 </root>

@@ -147,4 +147,7 @@
   <data name="unauthenticated" xml:space="preserve">
     <value>You must sign in to use this resource.</value>
   </data>
+  <data name="rate_limited" xml:space="preserve">
+    <value>Too many requests. Try again in a moment.</value>
+  </data>
 </root>

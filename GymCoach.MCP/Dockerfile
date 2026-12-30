@@ -13,7 +13,19 @@ RUN dotnet publish GymCoach.MCP/GymCoach.MCP.csproj -c Release -o /app/publish -
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
+
+# curl is only used by the container HEALTHCHECK.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /app/publish .
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
+    CMD curl -fsS http://localhost:8080/health || exit 1
+
+# Do not run as root ($APP_UID is defined by the base image).
+USER $APP_UID
 ENTRYPOINT ["dotnet", "GymCoach.MCP.dll"]

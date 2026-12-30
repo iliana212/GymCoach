@@ -15,6 +15,8 @@ services:
       - "8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      # Apply the EF Core migrations on startup (on by default only in Development).
+      Database__MigrateOnStartup: "true"
       # Keycloak as seen from inside the Docker network (the tokens say localhost:8180).
       Authentication__Authority: http://keycloak:8080/realms/gymcoach
       Authentication__Audience: gymcoach-api
@@ -31,13 +33,13 @@ services:
   mcp:
     build:
       context: .
-      dockerfile: GymCoach.Mcp/Dockerfile
+      dockerfile: GymCoach.MCP/Dockerfile
     container_name: gymcoach-mcp
     depends_on:
       postgres:
         condition: service_healthy
       api:
-        condition: service_started # the API applies the migrations
+        condition: service_healthy # the API applies the migrations before it starts answering
       redis:
         condition: service_started
       keycloak:

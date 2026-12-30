@@ -11,7 +11,8 @@ namespace GymCoach.API.Endpoints
 		{
 			app.MapPost("/api/routines/generate", async (GenerateRoutineBody body, CreateRoutineUseCase useCase, CancellationToken ct) =>
 				Results.Ok(await useCase.ExecuteAsync(
-					new(body.Goal, body.DaysPerWeek, body.Level, body.Equipment ?? [], CurrentLanguage()), ct)));
+					new(body.Goal, body.DaysPerWeek, body.Level, body.Equipment ?? [], CurrentLanguage()), ct)))
+				.RequireRateLimiting(ApiRateLimiting.Ai);
 
 			app.MapGet("/api/routines", async (IRoutineRepository repo, CancellationToken ct) =>
 				Results.Ok(await repo.ListAsync(ct)));
