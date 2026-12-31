@@ -283,6 +283,21 @@ scripts/                  stack smoke test (used by the CI)
 docker-compose.yml        API, MCP, PostgreSQL, Redis, Keycloak and optional Ollama
 ```
 
+## Screenshots
+
+| Scalar — API documentation | Health Check |
+|---|---|
+| ![Scalar](docs/screenshots/scalar.png) | ![HealthCheck](docs/screenshots/healthcheck.png) |
+
+| Coach - AI Chat | Routines |
+|---|---|
+| ![Coach](docs/screenshots/chat-AI.png) | ![Routines](docs/screenshots/routines.png) |
+
+| MCP Inspector | MCP Tools |
+|---|---|
+| ![Inspector](docs/screenshots/mcp-inspector.png) | ![Tools](docs/screenshots/mcp-tools.png) |
+
+
 ## Roadmap
 
 - [x] Own MCP server to query routines and log sessions from AI clients

@@ -283,6 +283,20 @@ scripts/                  prueba de humo del stack (la usa el CI)
 docker-compose.yml        API, MCP, PostgreSQL, Redis, Keycloak y Ollama opcional
 ```
 
+## Capturas
+
+| Scalar — documentación de la API | Health Check |
+|---|---|
+| ![Scalar](docs/screenshots/scalar.png) | ![HealthCheck](docs/screenshots/healthcheck.png) |
+
+| Coach - IA Chat | Creador de Rutinas |
+|---|---|
+| ![Coach](docs/screenshots/chat-AI.png) | ![Routines](docs/screenshots/routines.png) |
+
+| MCP Inspector | MCP Tools |
+|---|---|
+| ![Inspector](docs/screenshots/mcp-inspector.png) | ![Tools](docs/screenshots/mcp-tools.png) |
+
 ## Hoja de ruta
 
 - [x] Servidor MCP propio para consultar rutinas y registrar sesiones desde clientes de IA
